@@ -1,0 +1,9 @@
+*.vdi
+*.vmdk
+*.iso
+*.ova
+*.vbox
+*.vbox-prev
+*.part
+*.log
+.DS_Store

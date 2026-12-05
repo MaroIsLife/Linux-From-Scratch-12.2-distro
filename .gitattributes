@@ -1,0 +1,4 @@
+# Keep Unix line endings everywhere, even when the repo is cloned on Windows:
+# bash fails on scripts with Windows (CRLF) line endings.
+* text=auto eol=lf
+*.pdf binary
