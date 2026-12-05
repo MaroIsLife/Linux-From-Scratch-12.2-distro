@@ -277,20 +277,85 @@ Debian 10 is only needed for older LFS books with 4.x kernels.
 
 ### Step 1 — Prepare Windows (skip on Linux)
 
-1. In the BIOS/UEFI, turn on **AMD-V / SVM** (AMD) or **Intel VT-x**. Check:
-   Task Manager → Performance → CPU must say *Virtualization: Enabled*.
-2. Turn **Hyper-V off**, or VirtualBox runs slowly (green turtle icon). In a
-   terminal opened *as administrator*:
+These changes only affect virtualization. Games, files and drivers are not
+touched, and each change can be undone (see the rollback plan below).
+
+| Setting | What it is | Why it matters here |
+|---|---|---|
+| **AMD-V / SVM** (Intel: VT-x) | CPU feature that runs a VM's code directly on the processor | without it VirtualBox is extremely slow or refuses to start |
+| **Hyper-V** (Windows hypervisor) | Microsoft's virtualization layer, used by WSL2, Docker Desktop, Windows Sandbox and Memory integrity | while it runs, VirtualBox has to go through it: 1.5–3× slower builds |
+| **Memory integrity** (Core isolation / HVCI) | protects the Windows kernel from malicious drivers, using Hyper-V | keeps Hyper-V running even when you turn Hyper-V itself off |
+
+#### 1a. Write down your current state first
+
+Fill in this table before changing anything. The rollback plan restores
+exactly these values.
+
+| Check | Where to look | Your value |
+|---|---|---|
+| SVM | Task Manager → Performance → CPU → *Virtualization* | Enabled / Disabled |
+| Hypervisor | admin terminal: `bcdedit /enum {current}`, line `hypervisorlaunchtype` (no line = *Auto*) | Auto / Off |
+| Memory integrity | Windows Security → Device security → Core isolation details | On / Off |
+| BitLocker | Settings → Privacy & security → Device encryption (or *BitLocker* in the Start menu) | On / Off |
+
+Then two safety nets:
+
+- **If BitLocker / Device encryption is on**, save your recovery key from
+  account.microsoft.com/devices/recoverykey *before* opening the BIOS.
+  Changing a BIOS setting can make Windows ask for it at the next boot.
+- Make a **restore point**: Start menu → *Create a restore point* → *Create*.
+
+#### 1b. Make the changes
+
+1. **SVM**: if Task Manager already says *Virtualization: Enabled*, skip this,
+   no BIOS visit needed. Otherwise reboot into the BIOS (F2 on Lenovo Legion,
+   or Novo button) → *Configuration* → **AMD SVM Technology: Enabled** → save
+   and exit.
+2. **Hyper-V off**, in a terminal opened *as administrator*:
    ```powershell
    bcdedit /set hypervisorlaunchtype off
    ```
-   also turn off Windows Security → Device security → Core isolation →
-   **Memory integrity**, then reboot. (`bcdedit /set hypervisorlaunchtype auto`
-   undoes it later.)
-3. For the night of the build: plug in the charger, pick the **Performance**
+3. **Memory integrity off**: Windows Security → Device security → Core
+   isolation details → *Memory integrity* → Off.
+4. **Reboot.** Check: when the build VM runs, VirtualBox shows no green turtle
+   icon in its status bar.
+5. For the night of the build: plug in the charger, pick the **Performance**
    power mode, set sleep to **Never**, and pause Windows Update.
-4. Install **VirtualBox 7** and download the **Debian 12 netinst ISO**
+6. Install **VirtualBox 7** and download the **Debian 12 netinst ISO**
    (`debian-12.x.x-amd64-netinst.iso` from debian.org).
+
+Not touching anything is also an option: VirtualBox 7 runs with Hyper-V on
+(green turtle icon), only slower, with the occasional VM crash. The scripts
+resume after a crash.
+
+#### 1c. Rollback plan
+
+When the project is done (after the defense if you defend on this PC), or
+earlier if a game or app complains, put back the values from 1a:
+
+| Setting | To restore it |
+|---|---|
+| Hyper-V | admin terminal: `bcdedit /set hypervisorlaunchtype auto`, then reboot |
+| Memory integrity | Windows Security → Device security → Core isolation details → On, then reboot |
+| SVM | only if it was *Disabled* in 1a: BIOS → *AMD SVM Technology: Disabled*. Leaving it on is harmless |
+| VirtualBox | optional: Settings → Apps → *Oracle VirtualBox* → Uninstall. Save `lfs.vdi` first if you still need it |
+| Power, sleep, Windows Update | set them back in Settings, or resume updates |
+
+Check that it worked: `msinfo32` → *Virtualization-based security* says
+**Running** again when Memory integrity was on before.
+
+If something goes wrong:
+
+- **A game's anti-cheat or an app (WSL2, Docker, Sandbox) stops working**:
+  restore Hyper-V and Memory integrity as above. Turn them off again only on
+  build days.
+- **Windows asks for a BitLocker recovery key after the BIOS change**: enter
+  the key saved in 1a. Windows starts normally after that.
+- **Memory integrity refuses to turn back on** ("incompatible drivers"): the
+  page lists the driver. Update or remove it, then try again. If it is a
+  VirtualBox driver, uninstall VirtualBox and retry.
+- **Anything else**: Start menu → *Recovery* → *Open System Restore* → choose
+  the restore point from 1a.
 
 ### Step 2 — Create the build VM
 
