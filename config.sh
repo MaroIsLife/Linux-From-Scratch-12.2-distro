@@ -52,3 +52,7 @@ NET_DNS2="1.1.1.1"
 
 # 1 = run the test suites (make check). Much slower; failures are logged only.
 RUN_TESTS=0
+
+# 1 = also print every package's build output live on the terminal.
+# 0 = one line per package; the full output is only in /mnt/lfs/sources/logs/.
+VERBOSE=1

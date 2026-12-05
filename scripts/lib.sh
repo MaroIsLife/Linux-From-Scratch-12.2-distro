@@ -88,8 +88,14 @@ _mkdirs() { mkdir -p "$BUILD_DIR" "$LOG_DIR" "$STAMP_DIR"; }
 _run() {
     local name="$1" fn="$2" dir="$3" log="$LOG_DIR/${STAGE}-$1.log" rc start=$SECONDS
     set +e
-    ( set -e; cd "$dir"; "$fn" ) > "$log" 2>&1
-    rc=$?
+    if [ "${VERBOSE:-0}" = 1 ]; then
+        # show the compiler output live AND keep it in the log
+        ( set -e; cd "$dir"; "$fn" ) 2>&1 | tee "$log"
+        rc=${PIPESTATUS[0]}
+    else
+        ( set -e; cd "$dir"; "$fn" ) > "$log" 2>&1
+        rc=$?
+    fi
     set -e
     if [ $rc -ne 0 ]; then
         echo "${c_red}  ✗ $name FAILED${c_off} — last lines of $log:"

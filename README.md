@@ -404,8 +404,10 @@ sudo ./scripts/run-all.sh        # continues where it stopped
 sudo ./scripts/run-all.sh 5      # or restart from a given stage
 ```
 
-If a package fails, the script prints the end of its log; the full log is in
-`/mnt/lfs/sources/logs/`. After a host reboot, `sudo ./scripts/mount.sh`
+With `VERBOSE=1` in `config.sh` (the default) every compiler line scrolls by
+live; set `VERBOSE=0` for one line per package. Either way each package's full
+output is also saved in `/mnt/lfs/sources/logs/`, and if a package fails the
+script prints the end of its log. After a host reboot, `sudo ./scripts/mount.sh`
 mounts the disk again, and `sudo ./scripts/chroot.sh` opens a shell inside the
 new system to look around.
 
