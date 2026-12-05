@@ -9,6 +9,18 @@
 
 set -eE -o pipefail
 
+# set -e stops a script at the first failing command, but silently. This trap
+# says which command failed and where. It only fires while set -e is active,
+# so commands whose failure is expected and handled stay quiet.
+_on_err() {   # _on_err <exit-code> <command> <line> <file>
+    if [[ $- == *e* ]]; then
+        printf '\033[1;31mERROR:\033[0m command failed (exit %s) in %s line %s: %s\n' \
+            "$1" "${4##*/}" "$3" "$2" >&2
+    fi
+    return "$1"   # keep the original exit code, so the failure still counts
+}
+trap '_on_err $? "$BASH_COMMAND" $LINENO "${BASH_SOURCE[0]}"' ERR
+
 LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$LIB_DIR")"
 # shellcheck source=../config.sh
