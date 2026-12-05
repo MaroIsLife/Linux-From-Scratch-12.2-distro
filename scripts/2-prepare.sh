@@ -22,7 +22,7 @@ cd "$SRC"
 fetch_list() {   # fetch_list <output-file> <url>...
     local out="$1" url; shift
     for url in "$@"; do
-        wget -q -O "$out" "$url" && [ -s "$out" ] && { ok "$out ($url)"; return 0; }
+        wget -4 -q --tries=3 --timeout=30 -O "$out" "$url" && [ -s "$out" ] && { ok "$out ($url)"; return 0; }
     done
     rm -f "$out"
     die "could not download $out — check the Internet connection of the VM (ping 1.1.1.1)"
@@ -31,16 +31,22 @@ LFS_VIEW_URL="https://www.linuxfromscratch.org/lfs/view/$LFS_VERSION"
 fetch_list wget-list-sysv "$LFS_DL_URL/wget-list" "$LFS_VIEW_URL/wget-list-sysv"
 fetch_list md5sums        "$LFS_DL_URL/md5sums"   "$LFS_VIEW_URL/md5sums"
 
-info "Downloading packages (≈ 500 MB; re-run the script if it gets interrupted)"
-wget --input-file=wget-list-sysv --continue --directory-prefix="$SRC" \
-     --tries=3 --timeout=30 --no-verbose || warn "some downloads failed, trying the mirror"
+if md5sum -c --quiet md5sums >/dev/null 2>&1; then
+    ok "all packages already downloaded and verified, skipping the download"
+else
+    info "Downloading packages (≈ 500 MB; re-run the script if it gets interrupted)"
+    # A few servers may refuse or time out ("Connection refused"): that's only a
+    # warning, every missing file is fetched from the LFS mirror just below.
+    wget -4 --retry-connrefused --input-file=wget-list-sysv --continue --directory-prefix="$SRC" \
+         --tries=3 --timeout=30 --no-verbose || warn "some downloads failed, trying the LFS mirror"
+fi
 
 info "Verifying checksums"
 missing=$(md5sum -c md5sums 2>/dev/null | grep -v ': OK$' | cut -d: -f1 || true)
 for f in $missing; do
     warn "re-downloading $f from the LFS mirror"
     rm -f "$f"
-    wget --no-verbose --tries=3 "$LFS_MIRROR/$f" || true
+    wget -4 --retry-connrefused --no-verbose --tries=3 --timeout=30 "$LFS_MIRROR/$f" || true
 done
 md5sum -c --quiet md5sums || die "some files are still missing or corrupted (see above)"
 ok "all LFS sources present and verified"
@@ -59,7 +65,7 @@ fetch_extra() {
         warn "$out is incomplete, downloading it again"; rm -f "$out"
     fi
     for url in "$@"; do
-        if wget -4 --tries=3 --timeout=30 --waitretry=5 --no-verbose -O "$out.part" "$url" \
+        if wget -4 --retry-connrefused --tries=3 --timeout=30 --waitretry=5 --no-verbose -O "$out.part" "$url" \
            && { [[ "$out" != *.tar.* ]] || tar -tf "$out.part" >/dev/null 2>&1; }; then
             mv "$out.part" "$out"; ok "$out"; return 0
         fi
