@@ -487,9 +487,15 @@ and take the checksum. It is the last thing you do with the disk:
 
 Put `disk.sha1` in the repo, then commit and push it. From now on, don't boot
 that disk until the evaluation: any boot changes it, and its checksum with it.
-Back it up with a **plain file copy** (Explorer, `cp`) to an external drive.
-VirtualBox's *Clone* or *Copy* writes a new disk ID into the file, which
-changes its checksum.
+Keep a backup with a **plain file copy** (Explorer, `cp`) in another folder
+of the same PC, for example `C:\ft_linux-backup\lfs.vdi` (about 10–20 GB).
+If the defense disk is ever booted by mistake, copy the backup back over it.
+Don't use VirtualBox's *Clone* or *Copy*: they write a new disk ID into the
+file, which changes its checksum.
+
+On defense day, use the same PC: the evaluator hashes `lfs.vdi` in the
+`ft_linux` VM's folder, compares it with `disk.sha1`, and only then do you
+start the VM.
 
 ---
 
