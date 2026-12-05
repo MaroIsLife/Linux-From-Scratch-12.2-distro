@@ -47,10 +47,34 @@ ok "all LFS sources present and verified"
 
 # --- extras for the defense: wget + CA certificates (HTTPS downloads) --------
 info "Downloading extras (wget, curl, git, CA bundle)"
-for url in "$WGET_URL" "$CURL_URL" "$GIT_URL"; do
-    wget --continue --no-verbose "$url"
-done
-wget --no-verbose -O cacert.pem "$CACERT_URL"
+# fetch_extra <file> <url>...: try each server in turn (IPv4 only: VirtualBox
+# NAT has no IPv6), retry on network errors, keep the file only if complete.
+fetch_extra() {
+    local out="$1" url; shift
+    if [ -s "$out" ]; then
+        # an earlier run may have left a half-downloaded archive: check it
+        if [[ "$out" != *.tar.* ]] || tar -tf "$out" >/dev/null 2>&1; then
+            ok "$out (already here)"; return 0
+        fi
+        warn "$out is incomplete, downloading it again"; rm -f "$out"
+    fi
+    for url in "$@"; do
+        if wget -4 --tries=3 --timeout=30 --waitretry=5 --no-verbose -O "$out.part" "$url" \
+           && { [[ "$out" != *.tar.* ]] || tar -tf "$out.part" >/dev/null 2>&1; }; then
+            mv "$out.part" "$out"; ok "$out"; return 0
+        fi
+        warn "$url failed, trying the next server"
+    done
+    rm -f "$out.part"
+    die "could not download $out — check the VM's Internet: ping -c3 1.1.1.1 ; ping -c3 curl.se"
+}
+fetch_extra "$(basename "$WGET_URL")" "$WGET_URL" \
+    "https://ftpmirror.gnu.org/wget/$(basename "$WGET_URL")"
+fetch_extra "$(basename "$CURL_URL")" "$CURL_URL" \
+    "https://github.com/curl/curl/releases/download/$(basename "$CURL_URL" .tar.xz | tr .- _-)/$(basename "$CURL_URL")"
+fetch_extra "$(basename "$GIT_URL")" "$GIT_URL" \
+    "https://mirrors.edge.kernel.org/pub/software/scm/git/$(basename "$GIT_URL")"
+fetch_extra cacert.pem "$CACERT_URL" "$CACERT_URL"
 chown root:root "$SRC"/*
 
 # --- 4.2  minimal directory layout -------------------------------------------
