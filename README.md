@@ -397,11 +397,11 @@ sudo ./scripts/run-all.sh
 2. **stage 6**: choose the **root password** of your distro
 
 Each finished package is recorded, so after an error, a reboot or a power cut
-nothing is lost:
+nothing is lost: run it again and it skips everything already built. Giving the
+stage you stopped in is faster (see *Stopping and resuming* below):
 
 ```sh
-sudo ./scripts/run-all.sh        # continues where it stopped
-sudo ./scripts/run-all.sh 5      # or restart from a given stage
+sudo ./scripts/run-all.sh 5      # continue from stage 5
 ```
 
 With `VERBOSE=1` in `config.sh` (the default) every compiler line scrolls by
@@ -426,6 +426,42 @@ sudo ./scripts/chroot.sh 8-extras.sh
 sudo ./scripts/umount.sh
 ```
 </details>
+
+#### Stopping and resuming
+
+You can stop the build at any moment and continue another day.
+
+**To stop and turn the VM off:**
+
+1. in the build's window (`tmux attach` if you left it), press **Ctrl+C** and
+   wait for the prompt. Finished packages are kept; the one that was compiling
+   is simply started again next time
+2. unmount the distro disk: `sudo ./scripts/umount.sh`
+3. shut Debian down: `sudo poweroff` (or VirtualBox → *Machine → ACPI Shutdown*).
+   Avoid *Power off the machine*: that is pulling the plug
+
+**To continue later:**
+
+```sh
+cd ~/ft_linux
+tmux
+sudo ./scripts/run-all.sh 5      # the stage you were in; it mounts the disk itself
+```
+
+Not sure which stage you were in? After `sudo ./scripts/mount.sh`, look at the
+newest log: `ls -t /mnt/lfs/sources/logs | head -1`.
+
+| Newest log starts with | You were in |
+|---|---|
+| `ch5-` or `ch6-` | stage 3 |
+| `ch7-` | stage 4 |
+| `ch8-` | stage 5 |
+| `ch9-` | stage 6 |
+| `ch10-` | stage 7 |
+| `extra-` | stage 8 |
+
+To run **only one stage** and stop after it, call it directly, for example
+`sudo ./scripts/chroot.sh 4-chroot-tools.sh`.
 
 **How long?**
 

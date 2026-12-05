@@ -12,7 +12,12 @@ source "$(dirname "$0")/lib.sh"
 need_root
 "$(dirname "$0")/mount.sh" >/dev/null
 [ -d "$SRC/ft_linux" ] || die "run 2-prepare.sh first"
-[ ! -f "$STAMP_DIR/host-chown" ] || die "the toolchain was already handed to root (chroot.sh ran). Nothing to do."
+# Once chroot.sh has run (stage 4 started), stage 3 is finished for good:
+# skip it quietly, so run-all.sh can go on to the next stages.
+if [ -f "$STAMP_DIR/host-chown" ]; then
+    ok "stage 3 already done (the system was handed to root by stage 4), skipping"
+    exit 0
+fi
 
 # Debian/Ubuntu ship a global bashrc that could pollute the build environment.
 [ -e /etc/bash.bashrc ] && warn "/etc/bash.bashrc exists — ignored, since the build shell is non-interactive"
