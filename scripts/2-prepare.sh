@@ -18,8 +18,18 @@ chmod -v a+wt "$SRC"
 # --- 3.2  download every package + patch listed by the LFS book ----------------
 info "Downloading the LFS $LFS_VERSION package list"
 cd "$SRC"
-wget -q -O wget-list-sysv "$LFS_DL_URL/wget-list-sysv"
-wget -q -O md5sums        "$LFS_DL_URL/md5sums"
+# The same list is published under two names; try each until one works.
+fetch_list() {   # fetch_list <output-file> <url>...
+    local out="$1" url; shift
+    for url in "$@"; do
+        wget -q -O "$out" "$url" && [ -s "$out" ] && { ok "$out ($url)"; return 0; }
+    done
+    rm -f "$out"
+    die "could not download $out — check the Internet connection of the VM (ping 1.1.1.1)"
+}
+LFS_VIEW_URL="https://www.linuxfromscratch.org/lfs/view/$LFS_VERSION"
+fetch_list wget-list-sysv "$LFS_DL_URL/wget-list" "$LFS_VIEW_URL/wget-list-sysv"
+fetch_list md5sums        "$LFS_DL_URL/md5sums"   "$LFS_VIEW_URL/md5sums"
 
 info "Downloading packages (≈ 500 MB; re-run the script if it gets interrupted)"
 wget --input-file=wget-list-sysv --continue --directory-prefix="$SRC" \
