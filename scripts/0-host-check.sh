@@ -42,6 +42,7 @@ ver_check() {
     fi
 }
 
+# alias_check <command> <name>: is <command> really <name>? (awk = GNU awk, yacc = bison)
 alias_check() {
     if "$1" --version 2>&1 | grep -qi "$2"; then
         ok "$1 is $2"

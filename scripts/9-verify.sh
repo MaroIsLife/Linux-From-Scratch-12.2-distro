@@ -31,6 +31,7 @@ soft() {
         printf "  ${Y}WARN${N}  %s\n" "$what"; warn=$((warn + 1))
     fi
 }
+# print a blue section title
 section() { echo; echo "${B}$*${N}"; }
 
 KREL=$(uname -r)

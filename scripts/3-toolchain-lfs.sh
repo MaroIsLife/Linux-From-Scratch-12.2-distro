@@ -123,12 +123,14 @@ build libstdc++      'gcc-[0-9]*.tar.*'      libstdcxx
 STAGE=ch6
 info "Chapter 6 — temporary tools (cross-compiled into $LFS)"
 
+# m4: macro processor (text substitution); autoconf and bison need it (temporary version)
 m4_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(build-aux/config.guess)"
     make
     make DESTDIR="$LFS" install
 }
 
+# ncurses: library for full-screen text programs (vim, less, htop) (temporary version)
 ncurses_t() {
     sed -i s/mawk// configure
     mkdir build
@@ -147,6 +149,7 @@ ncurses_t() {
     sed -e 's/^#if.*XOPEN.*$/#if 1/' -i "$LFS/usr/include/curses.h"
 }
 
+# bash: the shell that reads and runs your commands and scripts (temporary version)
 bash_t() {
     ./configure --prefix=/usr --build="$(sh support/config.guess)" --host="$LFS_TGT" \
         --without-bash-malloc bash_cv_strtold_broken=no
@@ -155,6 +158,7 @@ bash_t() {
     ln -sv bash "$LFS/bin/sh"
 }
 
+# coreutils: the basic commands: ls, cp, mv, rm, cat, chmod, mkdir... (temporary version)
 coreutils_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(build-aux/config.guess)" \
         --enable-install-program=hostname --enable-no-install-program=kill,uptime
@@ -166,12 +170,14 @@ coreutils_t() {
     sed -i 's/"1"/"8"/' "$LFS/usr/share/man/man8/chroot.8"
 }
 
+# diffutils: diff and cmp, show how two files differ (temporary version)
 diffutils_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(./build-aux/config.guess)"
     make
     make DESTDIR="$LFS" install
 }
 
+# file: the `file` command, guesses what kind of file something is (temporary version)
 file_t() {
     mkdir build
     pushd build
@@ -184,6 +190,7 @@ file_t() {
     rm -v "$LFS/usr/lib/libmagic.la"
 }
 
+# findutils: find and xargs, search for files (temporary version)
 findutils_t() {
     ./configure --prefix=/usr --localstatedir=/var/lib/locate \
         --host="$LFS_TGT" --build="$(build-aux/config.guess)"
@@ -191,6 +198,7 @@ findutils_t() {
     make DESTDIR="$LFS" install
 }
 
+# gawk: GNU awk, a small language for processing text columns (temporary version)
 gawk_t() {
     sed -i 's/extras//' Makefile.in
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(build-aux/config.guess)"
@@ -198,18 +206,21 @@ gawk_t() {
     make DESTDIR="$LFS" install
 }
 
+# grep: search text for a pattern (temporary version)
 grep_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(./build-aux/config.guess)"
     make
     make DESTDIR="$LFS" install
 }
 
+# gzip: .gz compression (temporary version)
 gzip_t() {
     ./configure --prefix=/usr --host="$LFS_TGT"
     make
     make DESTDIR="$LFS" install
 }
 
+# make: runs build recipes written in Makefiles (temporary version)
 make_t() {
     ./configure --prefix=/usr --without-guile --host="$LFS_TGT" \
         --build="$(build-aux/config.guess)"
@@ -217,24 +228,28 @@ make_t() {
     make DESTDIR="$LFS" install
 }
 
+# patch: applies .patch files (fixes) to source code (temporary version)
 patch_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(build-aux/config.guess)"
     make
     make DESTDIR="$LFS" install
 }
 
+# sed: edits text automatically, line by line (temporary version)
 sed_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(./build-aux/config.guess)"
     make
     make DESTDIR="$LFS" install
 }
 
+# tar: packs and unpacks .tar archives (temporary version)
 tar_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(build-aux/config.guess)"
     make
     make DESTDIR="$LFS" install
 }
 
+# xz: .xz compression (most LFS tarballs use it) (temporary version)
 xz_t() {
     ./configure --prefix=/usr --host="$LFS_TGT" --build="$(build-aux/config.guess)" \
         --disable-static
@@ -243,6 +258,7 @@ xz_t() {
     rm -v "$LFS/usr/lib/liblzma.la"
 }
 
+# binutils pass 2: assembler and linker again, now built to run inside the new system
 binutils_p2() {
     sed '6009s/$add_dir//' -i ltmain.sh
     mkdir -v build && cd build
@@ -254,6 +270,7 @@ binutils_p2() {
     rm -fv "$LFS"/usr/lib/lib{bfd,ctf,ctf-nobfd,opcodes,sframe}.{a,la}
 }
 
+# gcc pass 2: full C/C++ compiler, now built to run inside the new system
 gcc_p2() {
     gcc_deps
     sed '/thread_header =/s/@.*@/gthr-posix.h/' \

@@ -73,7 +73,7 @@ scripts/
   run-all.sh        host     chains stages 0 → 8 (or resumes from stage N)
   mount.sh / umount.sh / chroot.sh / checksum.sh   small utilities
 docs/
-  ft_linux_guide.pdf         full study guide (concepts → build → defense)
+  ft_linux_guide.pdf         short guide: concepts, the kit, every package, defense
   defense.md                 checklist for the evaluation
 bonus/
   sources.list               URLs (+ md5) of the bonus packages

@@ -39,13 +39,19 @@ STAMP_DIR="$SRC/.stamps"        # "this step is done" markers (lets you resume)
 STAGE="${STAGE:-misc}"          # prefix for logs/stamps, set by each script
 
 c_blue=$'\e[1;34m'; c_green=$'\e[1;32m'; c_red=$'\e[1;31m'; c_yel=$'\e[1;33m'; c_off=$'\e[0m'
+# print a blue step title
 info() { echo "${c_blue}==>${c_off} $*"; }
+# print a green success line
 ok()   { echo "${c_green}  ✓${c_off} $*"; }
+# print a yellow warning (the script goes on)
 warn() { echo "${c_yel}  !${c_off} $*"; }
+# print a red error and stop the script
 die()  { echo "${c_red}ERROR:${c_off} $*" >&2; exit 1; }
 
+# stop unless the script runs as root
 need_root() { [ "$(id -u)" = 0 ] || die "run this as root (sudo $0)"; }
 
+# stop if LOGIN in config.sh was never set
 check_login() {
     [ -n "$LOGIN" ] && [ "$LOGIN" != "CHANGE_ME" ] || die "set LOGIN in config.sh first"
 }
@@ -93,6 +99,7 @@ tests() {
     return 0
 }
 
+# create the build, log and stamp folders if they are missing
 _mkdirs() { mkdir -p "$BUILD_DIR" "$LOG_DIR" "$STAMP_DIR"; }
 
 # _run <name> <function> <dir>: run <function> in <dir>, output to the log.

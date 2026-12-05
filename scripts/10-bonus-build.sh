@@ -22,7 +22,9 @@ export XORG_CONFIG="--prefix=$XORG_PREFIX --sysconfdir=/etc --localstatedir=/var
 
 # Many X packages use the same two recipes (MESON_OPTS = extra meson options):
 MESON_OPTS=""
+# recipe shared by most X packages: configure, make, install
 autotools_f() { ./configure $XORG_CONFIG; make; make install; ldconfig; }
+# recipe for packages built with meson + ninja ($MESON_OPTS = extra options)
 meson_f()     { mkdir build; cd build
                 meson setup --prefix=$XORG_PREFIX --buildtype=release .. $MESON_OPTS
                 ninja; ninja install; ldconfig; }
@@ -34,6 +36,7 @@ meson_f()     { mkdir build; cd build
 # --- fonts and images (text rendering for dwm and st) -----------------------
 libpng_f() { ./configure --prefix=/usr --disable-static; make; make install; }
 
+# FreeType: draws the letters of TrueType fonts
 freetype_f() {
     # enable the extra "valid" modules and subpixel rendering, as BLFS does
     sed -ri "s:.*(AUX_MODULES.*valid):\1:" modules.cfg
@@ -42,6 +45,7 @@ freetype_f() {
     make; make install
 }
 
+# Fontconfig: finds installed fonts and picks the right one
 fontconfig_f() {
     ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-docs
     make; make install
@@ -56,8 +60,11 @@ dejavu_f() {
 
 # --- the X protocol and client libraries -----------------------------------
 utilmacros_f() { ./configure $XORG_CONFIG; make install; }
+# xorgproto: header files describing the X protocol
 xorgproto_f()  { mkdir build; cd build; meson setup --prefix=$XORG_PREFIX ..; ninja; ninja install; }
+# xcb-proto: XML description of the X protocol, used to generate libxcb
 xcbproto_f()   { PYTHON=python3 ./configure $XORG_CONFIG; make install; }
+# libxcb: low-level library that talks the X protocol
 libxcb_f()     { ./configure $XORG_CONFIG --without-doxygen; LC_ALL=en_US.UTF-8 make; make install; ldconfig; }
 
 # The rest of the client libraries (BLFS "Xorg Libraries", only the ones used
@@ -65,6 +72,7 @@ libxcb_f()     { ./configure $XORG_CONFIG --without-doxygen; LC_ALL=en_US.UTF-8 
 XLIBS=(xtrans libX11 libXext libICE libSM libXt libXmu libXfixes libXrender
        libXcursor libfontenc libXfont2 libXft libXi libXinerama libXrandr
        libpciaccess libxkbfile)
+# build one X client library ($XLIB); a few need special options
 xlib_f() {
     case "$XLIB" in
         libXfont2)    ./configure $XORG_CONFIG --disable-devel-docs ;;
@@ -107,7 +115,9 @@ EOF
 # --- keyboard and mouse: libinput reads /dev/input/event*, ------------------
 #     xf86-input-libinput connects it to X
 libevdev_f() { MESON_OPTS="-D documentation=disabled" meson_f; }
+# libinput: turns raw keyboard/mouse events into clean input for X
 libinput_f() { MESON_OPTS="-D debug-gui=false -D tests=false -D libwacom=false -D udev-dir=/usr/lib/udev" meson_f; }
+# mtdev: multi-touch event helper, needed by libinput
 mtdev_f()    { ./configure --prefix=/usr --disable-static; make; make install; }
 
 # --- startx: xinit + the session it starts -------------------------------------
@@ -175,12 +185,14 @@ build xinit         'xinit-*'              xinit_f
 # =============================================================================
 SUCKLESS="PREFIX=/usr X11INC=/usr/include X11LIB=/usr/lib FREETYPEINC=/usr/include/freetype2"
 
+# dwm: the window manager (places windows, draws the top bar)
 dwm_f() {
     cp config.def.h config.h            # dwm's settings: keys, colors, fonts
     make $SUCKLESS
     make $SUCKLESS install
 }
 
+# st: the terminal emulator that dwm opens
 st_f() {
     # st's default font (Liberation Mono) is not installed: use DejaVu
     sed 's/Liberation Mono:pixelsize=12/DejaVu Sans Mono:pixelsize=14/' config.def.h > config.h
@@ -213,6 +225,7 @@ EOF
     chmod 440 /etc/sudoers.d/00-sudo
 }
 
+# create the normal user (your login) in the wheel group, for sudo
 user_f() {
     id "$LOGIN" >/dev/null 2>&1 || useradd -m -s /bin/bash -G wheel,video,input,audio "$LOGIN"
     id "$LOGIN"

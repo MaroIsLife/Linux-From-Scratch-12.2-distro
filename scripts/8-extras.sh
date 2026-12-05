@@ -33,6 +33,7 @@ wget_f() {
     make install
 }
 
+# curl + libcurl: second download tool; git needs libcurl for https://
 curl_f() {
     ./configure --prefix=/usr --disable-static --with-openssl \
         --without-libpsl --enable-threaded-resolver \
