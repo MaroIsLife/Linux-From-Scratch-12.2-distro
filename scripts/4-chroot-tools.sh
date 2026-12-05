@@ -83,18 +83,21 @@ EOF
     chmod -v 600  /var/log/btmp
 }
 
+# gettext: tools and libraries for translating program messages (temporary version)
 gettext_t() {
     ./configure --disable-shared
     make
     cp -v gettext-tools/src/{msgfmt,msgmerge,xgettext} /usr/bin
 }
 
+# bison: parser generator (the GNU yacc), used to build compilers and tools (temporary version)
 bison_t() {
     ./configure --prefix=/usr
     make
     make install
 }
 
+# perl: scripting language used by many build systems (temporary version)
 perl_t() {
     local pv
     pv=$(ver 'perl-[0-9]*.tar.*' | cut -d. -f1,2)      # e.g. 5.40
@@ -102,22 +105,32 @@ perl_t() {
         -D privlib="/usr/lib/perl5/$pv/core_perl"   -D archlib="/usr/lib/perl5/$pv/core_perl" \
         -D sitelib="/usr/lib/perl5/$pv/site_perl"   -D sitearch="/usr/lib/perl5/$pv/site_perl" \
         -D vendorlib="/usr/lib/perl5/$pv/vendor_perl" -D vendorarch="/usr/lib/perl5/$pv/vendor_perl"
+    # Configure could not test locales (none exist yet at this stage) and left
+    # PERL_LC_ALL_* undefined, which Perl 5.40.0 can't compile. Give it glibc's
+    # real answer: setlocale(LC_ALL) uses name=value; pairs.
+    if ! grep -q '^#define PERL_LC_ALL_USES_NAME_VALUE_PAIRS' config.h; then
+        sed -i "s/^d_perl_lc_all_uses_name_value_pairs=.*/d_perl_lc_all_uses_name_value_pairs='define'/" config.sh
+        sh config_h.SH        # regenerate config.h from config.sh
+    fi
     make
     make install
 }
 
+# python: scripting language; meson and many build tools need it (temporary version)
 python_t() {
     ./configure --prefix=/usr --enable-shared --without-ensurepip
     make
     make install
 }
 
+# texinfo: tools for GNU documentation (info pages, makeinfo) (temporary version)
 texinfo_t() {
     ./configure --prefix=/usr
     make
     make install
 }
 
+# util-linux: system tools: mount, fdisk, lsblk, dmesg, agetty... (temporary version)
 util_linux_t() {
     mkdir -pv /var/lib/hwclock
     ./configure --libdir=/usr/lib --runstatedir=/run \
