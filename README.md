@@ -5,6 +5,8 @@
 
 **42 login:** `mougnou` · **Base:** Linux From Scratch 12.2 (SysVinit) · **Kernel:** 6.10 · **Arch:** x86_64
 
+**Want to build it?** Jump to [Building it](#building-it): seven steps, from an empty PC to a submitted disk.
+
 ---
 
 ## What this project is about
@@ -255,97 +257,207 @@ it), variable data in `/var`, runtime data in `/run`, kernel interfaces in
 
 ## Building it
 
-### Host requirements
+A complete walkthrough, from an empty Windows 11 PC to a disk ready to submit.
+Steps 1–3 are done once. Step 4 is the long build. Expect about one evening of
+setup plus a night of compiling.
 
-- an x86_64 machine (the school computers) with VirtualBox
-- a host VM running **Debian 12** (or Ubuntu 24.04) with sudo rights
-- the build tools listed by `0-host-check.sh`; `--install` sets them up
+### What you need
 
-**Why Debian 12?** LFS 12.2 expects fairly recent host tools (GCC ≥ 5.2,
+- an **x86_64** PC (Intel or AMD) with VirtualBox 7. On Windows: Settings →
+  System → About → *System type* must say **x64-based**. An ARM machine (Apple
+  Silicon Mac, Snapdragon laptop) can't build an x86 disk at a usable speed
+- about **80 GB free** on an internal SSD, not on a USB hard drive
+- **8+ GB of RAM** (16 GB or more makes the build faster)
+- an Internet connection (about 1 GB of source code is downloaded)
+
+**Why a Debian 12 host?** LFS 12.2 expects fairly recent host tools (GCC ≥ 5.2,
 Binutils ≥ 2.13, Python ≥ 3.4, Linux ≥ 4.19…). Debian 12 meets every
 minimum, is stable, and has a small netinst image. An older host such as
 Debian 10 is only needed for older LFS books with 4.x kernels.
 
-### 1. VirtualBox
+### Step 1 — Prepare Windows (skip on Linux)
 
-- a host VM with **Debian 12** (or Ubuntu 24.04), 4+ CPUs, 4–8 GB RAM
-- disk 1: `host.vdi` 25 GB for Debian · disk 2: `lfs.vdi` 40 GB, left empty
-- **EFI disabled** (this build uses BIOS + MBR), network in **NAT** mode
-- keep the VM on persistent storage (an internal SSD, not a USB hard drive)
-- **no snapshots**: a snapshot sends every later write into a separate
-  differencing file, so `lfs.vdi` itself would no longer hold your system and
-  its checksum would be meaningless. The scripts resume on their own anyway.
+1. In the BIOS/UEFI, turn on **AMD-V / SVM** (AMD) or **Intel VT-x**. Check:
+   Task Manager → Performance → CPU must say *Virtualization: Enabled*.
+2. Turn **Hyper-V off**, or VirtualBox runs slowly (green turtle icon). In a
+   terminal opened *as administrator*:
+   ```powershell
+   bcdedit /set hypervisorlaunchtype off
+   ```
+   also turn off Windows Security → Device security → Core isolation →
+   **Memory integrity**, then reboot. (`bcdedit /set hypervisorlaunchtype auto`
+   undoes it later.)
+3. For the night of the build: plug in the charger, pick the **Performance**
+   power mode, set sleep to **Never**, and pause Windows Update.
+4. Install **VirtualBox 7** and download the **Debian 12 netinst ISO**
+   (`debian-12.x.x-amd64-netinst.iso` from debian.org).
 
-#### Building on Windows 11
+### Step 2 — Create the build VM
 
-The build runs inside the Debian VM, so Windows only hosts VirtualBox:
+In VirtualBox → *New*:
 
-- the PC must have an **x64** CPU (Settings → System → About → *System type*);
-  ARM laptops have the same problem as an Apple Silicon Mac
-- turn on **AMD-V / SVM** (or Intel VT-x) in the BIOS. Task Manager →
-  Performance → CPU should say *Virtualization: Enabled*
-- turn **Hyper-V off**, or VirtualBox runs slowly (green turtle icon). Run
-  `bcdedit /set hypervisorlaunchtype off` in an admin terminal and reboot
-  (`... auto` turns it back on); also turn off *Memory integrity* in Windows
-  Security → Device security → Core isolation
-- plug in the charger, pick the *Performance* power mode, set sleep to
-  *Never*, and pause Windows Update for the night of the build
-- give the host VM about half the CPU threads and 12–16 GB RAM on a 32 GB machine
-- **clone the repo inside the Debian VM**, not on Windows. `.gitattributes`
-  forces Unix line endings anyway, but files edited with Windows tools can
-  still pick up CRLF, which bash rejects (`$'\r': command not found`).
-  Fix: `sed -i 's/\r$//' config.sh scripts/*.sh`
-- to boot the result, create a second VM (*Linux 2.6 / 3.x / 4.x 64-bit*,
-  EFI off, NAT, graphics VMSVGA) whose only disk is `lfs.vdi` on SATA port 0.
-  That is the VM you will use at the defense
+| Setting | Value |
+|---|---|
+| Name / type | `ft_linux-host`, Linux, Debian (64-bit) |
+| CPUs | about half your CPU threads (8 on a 16-thread Ryzen 9) |
+| RAM | 12–16 GB on a 32 GB machine, at least 4 GB |
+| Disk 1 | `host.vdi`, 25 GB: Debian goes here |
+| **Disk 2** | **`lfs.vdi`, 40 GB, left empty**: this one becomes your distro. Add it in Settings → Storage → SATA controller → *Add hard disk* |
+| System | **EFI off** (the distro boots with BIOS + MBR) |
+| Network | **NAT** |
 
-### 2. Inside the host VM
+Never take **snapshots** of this VM. A snapshot sends every later write into a
+separate differencing file, so `lfs.vdi` itself would no longer hold your
+system and its checksum would be wrong. The scripts can resume by themselves.
+
+Install Debian from the ISO: no desktop environment, just *SSH server* and
+*standard system utilities*. Create your user, then give it sudo rights:
+
+```sh
+su -c "apt install -y sudo && usermod -aG sudo $USER"    # then log out and back in
+```
+
+### Step 3 — Get the scripts and check the host
+
+Inside the Debian VM:
 
 ```sh
 sudo apt update && sudo apt install -y git
-git clone <repo> ft_linux && cd ft_linux
-lsblk                                      # the empty disk must match LFS_DISK in config.sh
+git clone https://github.com/MaroIsLife/Linux-From-Scratch-12.2-distro.git ft_linux
+cd ft_linux
+```
+
+Open [`config.sh`](config.sh) and check two values:
+
+- `LOGIN`: your 42 login. It becomes the hostname, the kernel version suffix
+  and the kernel file name
+- `LFS_DISK`: the empty 40 GB disk. Run `lsblk`: it is the disk with **no
+  partitions** and a size of 40G, usually `/dev/sdb`. **This disk is erased.**
+
+Then install the build tools and check the host:
+
+```sh
 sudo ./scripts/0-host-check.sh --install
 ```
 
-Then either everything in one go (inside `tmux`, it runs for hours):
+It must end with *Host is ready.* If it lists problems, fix them and run it again.
+
+Clone the repo inside Debian, not on Windows. Files touched by Windows editors
+can get Windows (CRLF) line endings, which bash rejects with
+`$'\r': command not found`. Fix: `sed -i 's/\r$//' config.sh scripts/*.sh`.
+
+### Step 4 — Build (hours, mostly unattended)
+
+Start `tmux`, so the build survives a closed terminal or a dropped SSH session
+(`tmux attach` brings it back):
 
 ```sh
-sudo ./scripts/run-all.sh          # resume later with: sudo ./scripts/run-all.sh <N>
+tmux
+sudo ./scripts/run-all.sh
 ```
 
-or stage by stage:
+`run-all.sh` runs stages 0 → 8 in order. It stops twice to ask you something:
+
+1. **stage 1**: type the disk name exactly as in `config.sh` (for example `/dev/sdb`) to confirm it may be erased
+2. **stage 6**: choose the **root password** of your distro
+
+Each finished package is recorded, so after an error, a reboot or a power cut
+nothing is lost:
 
 ```sh
-sudo ./scripts/1-partition.sh
-sudo ./scripts/2-prepare.sh
-sudo ./scripts/3-toolchain.sh
+sudo ./scripts/run-all.sh        # continues where it stopped
+sudo ./scripts/run-all.sh 5      # or restart from a given stage
+```
+
+If a package fails, the script prints the end of its log; the full log is in
+`/mnt/lfs/sources/logs/`. After a host reboot, `sudo ./scripts/mount.sh`
+mounts the disk again, and `sudo ./scripts/chroot.sh` opens a shell inside the
+new system to look around.
+
+<details>
+<summary>The same build, one stage at a time</summary>
+
+```sh
+sudo ./scripts/1-partition.sh                # ⚠ erases LFS_DISK
+sudo ./scripts/2-prepare.sh                  # downloads + checks every source
+sudo ./scripts/3-toolchain.sh                # cross-toolchain (as user lfs)
 sudo ./scripts/chroot.sh 4-chroot-tools.sh
-sudo ./scripts/chroot.sh 5-system.sh
+sudo ./scripts/chroot.sh 5-system.sh         # the longest stage
 sudo ./scripts/chroot.sh 6-configure.sh      # asks for the root password
 sudo ./scripts/chroot.sh 7-kernel-grub.sh
 sudo ./scripts/chroot.sh 8-extras.sh
 sudo ./scripts/umount.sh
 ```
+</details>
 
-After a host reboot: `sudo ./scripts/mount.sh`. To look around inside the new
-system: `sudo ./scripts/chroot.sh`.
+**How long?**
 
-### 3. First boot
+| Machine | Stages 0–8 | Bonus |
+|---|---|---|
+| 8 fast cores (Ryzen 9 / i7 laptop) | about 3–5 h | about 1 h |
+| 4 cores (typical school PC) | about 6–12 h | about 2 h |
 
-Power off, move `lfs.vdi` to **SATA port 0** (or detach `host.vdi`), start the
-VM, pick the GRUB entry, log in as `root`, then:
+Nearly all of it is stage 3 (the toolchain) and stage 5 (GCC alone is built three times).
+
+### Step 5 — Bonus (optional)
+
+Still in the Debian VM, after stage 8:
 
 ```sh
-/sources/ft_linux/scripts/9-verify.sh --screen    # also rehearses the screen install
+sudo ./scripts/10-bonus.sh        # Xorg, dwm, st, htop, sudo; asks a password for your user
+sudo ./scripts/umount.sh
 ```
 
-### Build time
+### Step 6 — First boot
 
-Roughly **6–12 hours** of compiling on 4 cores, nearly all of it in stages 3
-and 5. Details per stage are in `docs/ft_linux_guide.pdf` (chapter 17).
+Shut the build VM down, then create the VM you will boot and defend with:
+
+| Setting | Value |
+|---|---|
+| Name / type | `ft_linux`, Linux, *Linux 2.6 / 3.x / 4.x (64-bit)* |
+| CPUs / RAM | 2+ / 2–4 GB |
+| Disk | **only `lfs.vdi`**, on SATA port 0 (*Use an existing virtual hard disk*). Detach it from the build VM first: a disk can't be attached to both |
+| System | **EFI off** |
+| Display | Graphics controller **VMSVGA**, 3D acceleration off |
+| Network | **NAT** |
+
+Start it: GRUB appears, then the boot messages, then a login prompt. Log in as
+`root` and run the self-test:
+
+```sh
+/sources/ft_linux/scripts/9-verify.sh --screen
+```
+
+It checks every rule of the subject and rehearses the screen install the
+evaluator will ask for. Then download `ft_linux_basic.sh` and
+`ft_linux_others.sh` from the correction page on the intra and run them too.
+
+To change something, attach `lfs.vdi` to the build VM again, fix the script,
+run that stage again (`sudo ./scripts/run-all.sh <N>`), and boot again.
+
+### Step 7 — Freeze the disk and submit
+
+When everything passes, **shut the VM down** (`poweroff`, never *Save state*)
+and take the checksum. It is the last thing you do with the disk:
+
+```powershell
+# Windows, PowerShell, in the folder that holds lfs.vdi:
+(Get-FileHash .\lfs.vdi -Algorithm SHA1).Hash.ToLower() | Out-File -Encoding ascii disk.sha1
+```
+
+```sh
+# Linux or macOS:
+./scripts/checksum.sh /path/to/lfs.vdi
+```
+
+Put `disk.sha1` in the repo, then commit and push it. From now on, don't boot
+that disk until the evaluation: any boot changes it, and its checksum with it.
+Back it up with a **plain file copy** (Explorer, `cp`) to an external drive.
+VirtualBox's *Clone* or *Copy* writes a new disk ID into the file, which
+changes its checksum.
 
 ---
+
 
 ## Bonus
 
