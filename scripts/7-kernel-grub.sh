@@ -92,10 +92,18 @@ kernel_f() {
     $c --enable IKCONFIG --enable IKCONFIG_PROC
     make olddefconfig
 
+    # Check the login suffix in .config now. (`make kernelrelease` can't be used
+    # yet: it reads include/config/auto.conf, which only exists once the build
+    # has started, and would print 6.10.5 without the suffix.)
+    grep -qx "CONFIG_LOCALVERSION=\"-$LOGIN\"" .config \
+        || die "CONFIG_LOCALVERSION is not \"-$LOGIN\" in .config"
+
+    make
+
+    # Now the build has run: confirm the real release before installing it.
     local rel; rel=$(make -s kernelrelease)
     [ "$rel" = "$KREL" ] || die "kernel release is '$rel', expected '$KREL'"
 
-    make
     make modules_install
 
     cp -fv arch/x86/boot/bzImage "/boot/vmlinuz-$KREL"
